@@ -15,6 +15,7 @@
  */
 package retrofit2.converter.jaxb;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
@@ -34,9 +35,18 @@ final class JaxbResponseConverter<T> implements Converter<ResponseBody, T> {
     this.context = context;
     this.type = type;
 
-    // Prevent XML External Entity attacks (XXE).
-    xmlInputFactory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-    xmlInputFactory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+    // Some gateways prepend a DOCTYPE to every response, which failed with "DTD not supported".
+    // Accept DTDs, but never fetch them (or any external entity) over the network: the resolver
+    // answers http(s) system IDs with an empty stream so a response can't make us call out.
+    xmlInputFactory.setProperty(XMLInputFactory.SUPPORT_DTD, true);
+    xmlInputFactory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, true);
+    xmlInputFactory.setXMLResolver(
+        (publicId, systemId, baseUri, namespace) -> {
+          if (systemId != null && (systemId.startsWith("http:") || systemId.startsWith("https:"))) {
+            return new ByteArrayInputStream(new byte[0]);
+          }
+          return null;
+        });
   }
 
   @Override

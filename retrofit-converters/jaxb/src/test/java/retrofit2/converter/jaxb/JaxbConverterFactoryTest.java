@@ -174,15 +174,27 @@ public final class JaxbConverterFactoryTest {
     server.enqueue(new MockResponse().setBody("hello"));
 
     Call<Contact> call = service.getXml();
-    try {
-      Response<Contact> response = call.execute();
-      response.body();
-      fail();
-    } catch (RuntimeException expected) {
-      assertThat(expected).hasMessageThat().contains("ParseError");
-    }
-
+    Response<Contact> response = call.execute();
+    // The entity is not fetched: it resolves to nothing and no second request is made.
+    assertThat(response.body().name).isEmpty();
     assertThat(server.getRequestCount()).isEqualTo(1);
+  }
+
+  @Test
+  public void doctypeWithInternalSubset() throws Exception {
+    server.enqueue(
+        new MockResponse()
+            .setBody(
+                ""
+                    + "<?xml version=\"1.0\" ?>"
+                    + "<!DOCTYPE contact [<!ELEMENT contact (name)>]>"
+                    + "<contact>"
+                    + "<name>Jenny</name>"
+                    + "</contact>"));
+
+    Call<Contact> call = service.getXml();
+    Response<Contact> response = call.execute();
+    assertThat(response.body().name).isEqualTo("Jenny");
   }
 
   @Test
@@ -207,14 +219,9 @@ public final class JaxbConverterFactoryTest {
                     + "<!ENTITY secret \"hello\">"));
 
     Call<Contact> call = service.getXml();
-    try {
-      Response<Contact> response = call.execute();
-      response.body();
-      fail();
-    } catch (RuntimeException expected) {
-      assertThat(expected).hasMessageThat().contains("ParseError");
-    }
-
+    Response<Contact> response = call.execute();
+    // The external DTD is not fetched, so its entities stay undefined.
+    assertThat(response.body().name).isEmpty();
     assertThat(server.getRequestCount()).isEqualTo(1);
   }
 }
