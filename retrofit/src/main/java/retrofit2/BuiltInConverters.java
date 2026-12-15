@@ -55,22 +55,29 @@ final class BuiltInConverters extends Converter.Factory {
     return null;
   }
 
-  static final class VoidResponseBodyConverter implements Converter<ResponseBody, Void> {
+  abstract static class EmptyResponseBodyConverter<T> implements Converter<ResponseBody, T> {
+    @Override
+    public final T convert(ResponseBody value) {
+      return emptyValue();
+    }
+
+    abstract T emptyValue();
+  }
+
+  static final class VoidResponseBodyConverter extends EmptyResponseBodyConverter<Void> {
     static final VoidResponseBodyConverter INSTANCE = new VoidResponseBodyConverter();
 
     @Override
-    public Void convert(ResponseBody value) {
-      value.close();
+    Void emptyValue() {
       return null;
     }
   }
 
-  static final class UnitResponseBodyConverter implements Converter<ResponseBody, Unit> {
+  static final class UnitResponseBodyConverter extends EmptyResponseBodyConverter<Unit> {
     static final UnitResponseBodyConverter INSTANCE = new UnitResponseBodyConverter();
 
     @Override
-    public Unit convert(ResponseBody value) {
-      value.close();
+    Unit emptyValue() {
       return Unit.INSTANCE;
     }
   }
